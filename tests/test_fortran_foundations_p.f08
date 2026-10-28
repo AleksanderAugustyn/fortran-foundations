@@ -2,7 +2,9 @@
 !!
 !! Covers the complete elliptic integral routines (both entry points, the
 !! degenerate k² = 1 handling with status codes, and the near-degenerate
-!! regime that regressed in the 2026-06-11 PES bug) and is_zero_f.
+!! regime that regressed in the 2026-06-11 PES bug), is_zero_f, and the
+!! generated CODATA constants (exact entries, cross-checks between
+!! independently parsed entries, and the nuclear-physics aliases).
 !!
 !! Reference values computed with mpmath at 25 significant digits
 !! (ellipk/ellipe take m = k²).
@@ -11,6 +13,12 @@ program test_fortran_foundations_p
     use precision_utilities_mod, only: rk, ik, is_zero_f
     use mathematical_utilities_mod, only: complete_elliptic_integral_generalized_s, &
             complete_elliptic_integral_complementary_s
+    use mathematical_and_physical_constants_mod, only: SPEED_OF_LIGHT_IN_VACUUM_C, PLANCK_CONSTANT_C, &
+            REDUCED_PLANCK_CONSTANT_C, ELEMENTARY_CHARGE_C, ELECTRON_G_FACTOR_C, &
+            HYPERFINE_TRANSITION_FREQUENCY_OF_CS_133_C, REDUCED_PLANCK_CONSTANT_TIMES_C_IN_MEV_FM_C, &
+            PROTON_MASS_C, PROTON_MASS_ENERGY_EQUIVALENT_IN_MEV_C, INVERSE_FINE_STRUCTURE_CONSTANT_C, &
+            ATOMIC_MASS_CONSTANT_ENERGY_EQUIVALENT_IN_MEV_C, HBARC_C, ALPHA_FINE_INV_C, AMU_MEV_C, &
+            MASS_PROTON_MEV_C
 
     implicit none
 
@@ -90,6 +98,31 @@ program test_fortran_foundations_p
     call check_condition("is_zero_f(1e-7) default is false", .not. is_zero_f(1.0e-7_rk))
     call check_condition("is_zero_f(1e-7, tol=1e-6)", is_zero_f(1.0e-7_rk, 1.0e-6_rk))
     call check_condition("is_zero_f(1e-13, tol=1e-14) is false", .not. is_zero_f(1.0e-13_rk, 1.0e-14_rk))
+
+    ! --- CODATA constants: exact entries, a signed entry, an integer-valued entry ---
+    call check_close("speed of light", SPEED_OF_LIGHT_IN_VACUUM_C, 299792458.0_rk, 0.0_rk)
+    call check_close("Planck constant", PLANCK_CONSTANT_C, 6.62607015e-34_rk, 0.0_rk)
+    call check_close("electron g factor", ELECTRON_G_FACTOR_C, -2.00231930436092_rk, 0.0_rk)
+    call check_close("Cs-133 hyperfine frequency", HYPERFINE_TRANSITION_FREQUENCY_OF_CS_133_C, &
+            9192631770.0_rk, 0.0_rk)
+
+    ! --- Cross-checks between independently parsed entries catch exponent and decimal slips ---
+    ! hbar c / e is in eV m; 1e9 converts to MeV fm. hbar is listed to 10 digits, hence 1e-9.
+    call check_close("hbar c in MeV fm from SI entries", &
+            REDUCED_PLANCK_CONSTANT_C * SPEED_OF_LIGHT_IN_VACUUM_C / ELEMENTARY_CHARGE_C * 1.0e9_rk, &
+            REDUCED_PLANCK_CONSTANT_TIMES_C_IN_MEV_FM_C, 1.0e-9_rk)
+    call check_close("proton mass energy from kg entry", &
+            PROTON_MASS_C * SPEED_OF_LIGHT_IN_VACUUM_C**2 / ELEMENTARY_CHARGE_C * 1.0e-6_rk, &
+            PROTON_MASS_ENERGY_EQUIVALENT_IN_MEV_C, 1.0e-10_rk)
+    call check_close("derived 1/alpha matches CODATA entry", ALPHA_FINE_INV_C, &
+            INVERSE_FINE_STRUCTURE_CONSTANT_C, 1.0e-10_rk)
+
+    ! --- Nuclear-physics conveniences are exact aliases of the CODATA entries ---
+    call check_close("HBARC_C aliases CODATA", HBARC_C, REDUCED_PLANCK_CONSTANT_TIMES_C_IN_MEV_FM_C, 0.0_rk)
+    call check_close("HBARC_C value unchanged", HBARC_C, 197.3269804_rk, 0.0_rk)
+    call check_close("AMU_MEV_C aliases CODATA", AMU_MEV_C, ATOMIC_MASS_CONSTANT_ENERGY_EQUIVALENT_IN_MEV_C, 0.0_rk)
+    call check_close("MASS_PROTON_MEV_C aliases CODATA", MASS_PROTON_MEV_C, &
+            PROTON_MASS_ENERGY_EQUIVALENT_IN_MEV_C, 0.0_rk)
 
     ! --- Summary ---
     if (failure_count > 0_ik) then
